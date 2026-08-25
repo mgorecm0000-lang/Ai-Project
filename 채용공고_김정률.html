@@ -1,0 +1,629 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="description" content="크롤링된 개발 직무 채용공고를 정리하고 중복 공고를 자동으로 탐지하는 대시보드" />
+<title>CodeRadar · 개발 채용 레이더</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Pretendard:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f4f5f7;--surface:#fff;--surface2:#f9fafb;--ink:#111827;--muted:#6b7280;--line:#e5e7eb;--accent:#2563eb;--accent-soft:#eff6ff;--green:#0f9f6e;--red:#dc2626;--yellow:#b7791f;--shadow:0 18px 50px rgba(15,23,42,.08)}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%;font-family:Pretendard,"Noto Sans KR",system-ui,sans-serif;background:var(--bg);color:var(--ink)}
+button,input,select{font:inherit}
+button{cursor:pointer}
+.app-shell{display:grid;grid-template-columns:238px 1fr;min-height:100vh}
+.sidebar{position:sticky;top:0;height:100vh;background:#111827;color:#fff;padding:28px 18px 22px;display:flex;flex-direction:column}
+.brand{display:flex;align-items:center;gap:11px;padding:0 8px 30px;text-decoration:none;color:inherit;cursor:pointer;border-radius:12px;transition:.18s}
+.brand:hover{opacity:.92;transform:translateY(-1px)}
+.brand:focus-visible{outline:2px solid #60a5fa;outline-offset:4px}
+.brand-mark{width:36px;height:36px;border:1px solid #3b82f6;background:#1d4ed8;border-radius:11px;display:grid;place-items:center;font-size:12px;font-weight:800}
+.brand b{display:block;font-size:16px}
+.brand small{color:#9ca3af;font-size:10px;letter-spacing:.1em}
+nav{display:grid;gap:6px}
+.nav-item{border:0;background:transparent;color:#cbd5e1;border-radius:10px;padding:12px;text-align:left;display:flex;gap:11px;align-items:center;font-weight:600;font-size:13px}
+.nav-item:hover,.nav-item.active{background:#1f2937;color:#fff}
+.nav-item em{margin-left:auto;background:#374151;border-radius:999px;padding:1px 7px;font-size:11px;font-style:normal}
+.sidebar-bottom{margin-top:auto;display:grid;gap:9px;padding:10px 8px;border-top:1px solid #1f2937;padding-top:16px}
+.sidebar-bottom b{font-size:11px;color:#e5e7eb;display:block}
+.sidebar-bottom span{font-size:10px;color:#6b7280;line-height:1.6;display:block;margin-top:3px}
+.main{min-width:0;padding:0 34px 50px}
+.topbar{height:96px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);margin-bottom:26px}
+.topbar h1{margin:3px 0 0;font-size:23px;letter-spacing:-.02em}
+.eyebrow{margin:0;color:var(--accent);font-size:10px;font-weight:800;letter-spacing:.14em}
+.top-actions{display:flex;align-items:center;gap:12px}
+.status-dot{font-size:11px;color:var(--green);font-weight:700}
+.icon-btn{border:1px solid var(--line);background:var(--surface);border-radius:10px;width:36px;height:36px;color:var(--ink)}
+.view{display:none}
+.view.active{display:block}
+.hero{background:#0f172a;color:#fff;border-radius:18px;padding:34px 38px;display:flex;justify-content:space-between;align-items:end;gap:30px;box-shadow:var(--shadow);overflow:hidden;position:relative}
+.hero:after{content:"";position:absolute;width:280px;height:280px;border-radius:50%;background:rgba(37,99,235,.25);right:-70px;top:-150px}
+.hero-kicker{color:#93c5fd;font-size:10px;font-weight:800;letter-spacing:.15em}
+.hero h2{font-size:31px;line-height:1.24;margin:11px 0 10px;letter-spacing:-.03em;position:relative;z-index:2}
+.hero h2 strong{color:#93c5fd}
+.hero p{margin:0;color:#cbd5e1;font-size:13px;position:relative;z-index:2;max-width:440px}
+.hero-metrics{position:relative;z-index:2;display:flex;gap:8px}
+.hero-metrics div{min-width:108px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.1);padding:15px 16px;border-radius:12px}
+.hero-metrics small{display:block;color:#94a3b8;font-size:10px}
+.hero-metrics b{display:block;margin-top:6px;font-size:22px}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:14px}
+.chip-row{margin:18px 0 0;display:flex;flex-wrap:wrap;gap:8px}
+.chip-list{display:flex;flex-wrap:wrap;gap:7px}
+.chip{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:8px 13px;font-size:11.5px;font-weight:600;color:var(--ink)}
+.chip.active{border-color:var(--accent);background:var(--accent);color:#fff;font-weight:800}
+.toolbar{margin:14px 0 18px;padding:12px;display:grid;grid-template-columns:minmax(220px,1fr) 140px 130px 150px 168px;gap:9px}
+.searchbox{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:9px;background:var(--surface2);padding:0 11px}
+.searchbox input{width:100%;height:38px;border:0;outline:0;background:transparent;color:var(--ink)}
+select{height:40px;border:1px solid var(--line);border-radius:9px;padding:0 10px;background:var(--surface);color:var(--ink);outline:0}
+.dedup-toggle-btn{border:1px solid var(--line);background:var(--surface);border-radius:9px;padding:0 12px;font-size:11.5px;font-weight:700;color:var(--muted);display:flex;align-items:center;justify-content:center;gap:6px}
+.dedup-toggle-btn.active{border-color:var(--accent);background:var(--accent-soft);color:var(--accent)}
+.content-grid{display:grid;grid-template-columns:minmax(0,1fr) 270px;gap:18px}
+.jobs-panel,.insights-panel{padding:18px}
+.section-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}
+.section-head h3{font-size:15px;margin:0}
+.section-head p{font-size:11px;color:var(--muted);margin:3px 0 0}
+.view-toggle{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.view-toggle button{width:31px;height:29px;border:0;background:var(--surface);color:var(--muted)}
+.view-toggle button.active{background:#f3f4f6;color:var(--ink)}
+.job-list{display:grid;gap:10px}
+.job-card{border:1px solid var(--line);border-radius:12px;padding:16px;display:grid;grid-template-columns:auto 1fr auto;gap:15px;transition:.18s;background:var(--surface);align-items:center}
+.job-card:hover{border-color:#bfdbfe;box-shadow:0 8px 22px rgba(37,99,235,.07);transform:translateY(-1px)}
+.job-logo{width:52px;height:52px;border-radius:13px;object-fit:cover;flex-shrink:0;box-shadow:0 3px 10px rgba(15,23,42,.12)}
+.job-main{min-width:0;cursor:pointer}
+.job-top{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.badge{display:inline-flex;align-items:center;border-radius:999px;padding:4px 8px;font-size:9px;font-weight:800}
+.badge.blue{background:var(--accent-soft);color:var(--accent)}
+.badge.red{background:#fef2f2;color:var(--red)}
+.badge.gray{background:#f3f4f6;color:#6b7280}
+.badge.green{background:#ecfdf5;color:#047857}
+.job-card h4{font-size:15px;margin:9px 0 6px;letter-spacing:-.02em}
+.company-row{display:flex;align-items:center;gap:5px;font-size:12px;color:#374151;font-weight:700}
+.company-row svg{width:12px;height:12px;flex-shrink:0;color:var(--muted)}
+.meta-row{display:flex;flex-wrap:wrap;gap:7px 13px;color:var(--muted);font-size:10.5px;margin-top:9px;align-items:center}
+.job-actions{display:flex;flex-direction:column;align-items:end;gap:9px}
+.fav-btn{border:1px solid var(--line);background:var(--surface);width:34px;height:34px;border-radius:9px;color:#9ca3af;display:grid;place-items:center}
+.fav-btn svg{width:17px;height:17px}
+.fav-btn.saved{color:#e11d48;background:#fff1f2;border-color:#fecdd3}
+.detail-btn{border:0;background:transparent;color:var(--accent);font-size:11px;font-weight:800}
+.dday{font-size:10px;font-weight:800;padding:4px 8px;border-radius:999px;white-space:nowrap}
+.dday.urgent{color:var(--red);background:#fef2f2}
+.dday.normal{color:var(--muted);background:#f3f4f6}
+.dday.closed{color:#9ca3af;background:#f3f4f6}
+.job-list.table-mode{display:block;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.job-list.table-mode .job-card{border:0;border-bottom:1px solid var(--line);border-radius:0;box-shadow:none;transform:none;padding:12px 16px}
+.job-list.table-mode .job-card:last-child{border-bottom:0}
+.job-list.table-mode .job-logo{width:38px;height:38px;border-radius:9px}
+.job-list.table-mode h4{font-size:13px;margin:5px 0 4px}
+.job-list.table-mode .meta-row{margin-top:4px}
+.insight{padding:14px 0;border-bottom:1px solid var(--line)}
+.insight:first-child{padding-top:2px}
+.insight:last-child{border-bottom:0}
+.insight-label{font-size:10px;color:var(--muted)}
+.insight-row{display:flex;justify-content:space-between;align-items:baseline;margin-top:2px}
+.insight-row b{font-size:12.5px}
+.insight-row span{font-size:10px;color:var(--muted)}
+.bar{height:5px;background:#eef2f7;border-radius:10px;margin-top:7px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--accent);border-radius:10px}
+.urgent-item{display:flex;justify-content:space-between;gap:8px;padding:9px 0;border-bottom:1px dashed var(--line);font-size:11px}
+.urgent-item:last-child{border-bottom:0}
+.urgent-item b{display:block;font-size:11.5px}
+.urgent-item span{color:var(--muted);font-size:10px}
+.data-note{margin-top:15px;padding:13px;background:#f8fafc;border:1px dashed #cbd5e1;border-radius:10px}
+.data-note b{font-size:11px}
+.data-note p{font-size:10px;line-height:1.6;color:var(--muted);margin:5px 0 0}
+.section-intro{display:flex;align-items:end;justify-content:space-between;margin:8px 0 22px}
+.section-intro h2{font-size:27px;letter-spacing:-.03em;margin:6px 0 0}
+.section-intro h2 strong{color:var(--accent)}
+.section-intro p{font-size:12px;color:var(--muted);max-width:640px}
+.empty-state{text-align:center;padding:40px 20px;color:var(--muted)}
+.empty-state b{display:block;color:var(--ink);font-size:13px}
+.empty-state p{font-size:11px;line-height:1.6}
+.big-icon{font-size:32px;display:block;margin-bottom:12px}
+.dedup-group{padding:20px;margin-bottom:16px}
+.dedup-group-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;padding-bottom:14px;border-bottom:1px solid var(--line)}
+.dedup-group-head h3{font-size:14px;margin:0 0 4px}
+.dedup-group-head p{font-size:10.5px;color:var(--muted);margin:0}
+.dedup-pair{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.dedup-card{border:1px dashed #bfdbfe;background:var(--surface2);border-radius:11px;padding:14px;display:flex;gap:11px;align-items:center}
+.dedup-card img{width:40px;height:40px;border-radius:9px;flex-shrink:0}
+.dedup-card b{font-size:12px;display:block}
+.dedup-card span{font-size:10px;color:var(--muted);display:block;margin-top:3px}
+.dedup-explain{margin-top:14px;padding:11px 13px;background:#eff6ff;border:1px solid #dbeafe;border-radius:9px;font-size:10.5px;color:#1e40af;line-height:1.6}
+.singleton-panel{padding:20px}
+.singleton-panel h3{font-size:14px;margin:0 0 4px}
+.singleton-panel>p{font-size:10.5px;color:var(--muted);margin:0 0 14px}
+.mypage-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-bottom:18px}
+.stat-card{padding:19px}
+.stat-card small{color:var(--muted);font-size:10px;display:block}
+.stat-card b{font-size:29px;display:inline-block;margin:6px 8px 0 0}
+.stat-card span{font-size:9px;color:#9ca3af}
+.mypage-stats+.panel{padding:18px}
+.modal-backdrop{position:fixed;inset:0;background:rgba(15,23,42,.55);z-index:50;display:grid;place-items:center;padding:24px}
+.modal-backdrop[hidden]{display:none}
+.modal{width:min(600px,100%);max-height:88vh;overflow:auto;background:var(--surface);border-radius:16px;box-shadow:0 30px 90px rgba(0,0,0,.25);position:relative;padding:28px}
+.modal-close{position:absolute;right:14px;top:12px;width:32px;height:32px;border:0;background:#f3f4f6;border-radius:8px;font-size:20px;color:var(--ink)}
+.modal-kicker{color:var(--accent);font-size:10px;font-weight:800}
+.modal-head{display:flex;align-items:center;gap:14px;margin-top:6px}
+.modal-head img{width:56px;height:56px;border-radius:14px;flex-shrink:0}
+.modal h2{font-size:20px;margin:0 0 4px;letter-spacing:-.02em}
+.modal-sub{font-size:12px;color:var(--muted);margin:0}
+.detail-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:9px;margin:20px 0}
+.detail-cell{padding:12px;background:var(--surface2);border:1px solid var(--line);border-radius:9px}
+.detail-cell small{font-size:9px;color:var(--muted);display:block}
+.detail-cell b{font-size:12px;display:block;margin-top:4px}
+.modal-desc{font-size:12px;line-height:1.7;color:#374151;margin:0 0 16px}
+.source-warning{background:#fffbeb;border:1px solid #fde68a;border-radius:10px;padding:12px;font-size:10.5px;line-height:1.6;color:#92400e;margin-bottom:16px}
+.modal-actions{display:flex;gap:8px;margin-top:4px}
+.primary-btn,.secondary-btn{padding:10px 15px;border-radius:9px;font-size:11.5px;font-weight:800}
+.primary-btn{border:0;background:var(--accent);color:#fff}
+.secondary-btn{border:1px solid var(--line);background:var(--surface);color:var(--ink)}
+.toast{position:fixed;right:26px;bottom:26px;background:#111827;color:#fff;padding:11px 14px;border-radius:10px;font-size:11px;opacity:0;transform:translateY(10px);pointer-events:none;transition:.2s;z-index:100}
+.toast.show{opacity:1;transform:translateY(0)}
+body.dark{--bg:#0b1220;--surface:#111827;--surface2:#0f172a;--ink:#f3f4f6;--muted:#94a3b8;--line:#273244;--accent-soft:#172554}
+.dark .company-row{color:#cbd5e1}
+.dark .modal-close{background:#1f2937;color:#fff}
+.dark .data-note{background:#0f172a;border-color:#334155}
+.dark .source-warning{background:#422006;border-color:#713f12;color:#fde68a}
+.dark .dedup-explain{background:#172554;border-color:#1e3a8a;color:#bfdbfe}
+.dark .dedup-card{background:#0f172a;border-color:#1e3a8a}
+.dark .view-toggle button.active{background:#1f2937;color:#fff}
+@media(max-width:1100px){
+.content-grid{grid-template-columns:1fr}
+.insights-panel{display:none}
+.toolbar{grid-template-columns:1fr 1fr 1fr}
+.toolbar .searchbox{grid-column:1/-1}
+.dedup-pair{grid-template-columns:1fr}
+}
+@media(max-width:760px){
+.app-shell{display:block}
+.sidebar{position:relative;height:auto;padding:15px}
+.brand{padding-bottom:14px}
+nav{grid-template-columns:repeat(3,1fr)}
+.nav-item{font-size:0;justify-content:center}
+.nav-item span{font-size:18px}
+.nav-item em{display:none}
+.sidebar-bottom{display:none}
+.main{padding:0 14px 35px}
+.topbar{height:78px}
+.status-dot{display:none}
+.hero{padding:24px;display:block}
+.hero h2{font-size:24px}
+.hero-metrics{margin-top:20px;flex-wrap:wrap}
+.hero-metrics div{min-width:0;flex:1 1 40%;padding:11px}
+.toolbar{grid-template-columns:1fr 1fr}
+.toolbar .searchbox{grid-column:1/-1}
+.content-grid{display:block}
+.section-intro{display:block}
+.mypage-stats{grid-template-columns:1fr}
+.detail-grid{grid-template-columns:1fr}
+.job-card{grid-template-columns:auto 1fr;grid-template-areas:"logo main" "actions actions"}
+.job-card .job-logo{grid-area:logo}
+.job-card .job-main{grid-area:main}
+.job-card .job-actions{grid-area:actions;flex-direction:row;align-items:center;justify-content:space-between;margin-top:6px}
+.topbar .eyebrow{display:none}
+.topbar h1{font-size:19px}
+}
+</style>
+</head>
+<body>
+<div class="app-shell">
+  <aside class="sidebar">
+    <a class="brand" id="brandHome" href="#jobs" aria-label="CodeRadar 홈으로 이동"><span class="brand-mark">CR</span><div><b>CodeRadar</b><small>DEV JOB INTELLIGENCE</small></div></a>
+    <nav id="nav">
+      <button class="nav-item active" data-view="jobs"><span>⌕</span> 채용공고 <em id="jobsNavCount">0</em></button>
+      <button class="nav-item" data-view="dedup"><span>⧉</span> 중복공고 정리 <em id="dedupNavCount">0</em></button>
+      <button class="nav-item" data-view="mypage"><span>♡</span> 즐겨찾기 <em id="favNavCount">0</em></button>
+    </nav>
+    <div class="sidebar-bottom">
+      <b>데이터 소스</b>
+      <span id="sourceSummary">크롤링 결과 0건 수집</span>
+    </div>
+  </aside>
+
+  <main class="main">
+    <header class="topbar">
+      <div><p class="eyebrow">DEVELOPER JOB INTELLIGENCE</p><h1 id="pageTitle">채용공고</h1></div>
+      <div class="top-actions">
+        <button class="icon-btn" id="homeBtn" aria-label="홈으로 이동" title="홈">⌂</button>
+        <span class="status-dot">● 크롤링 데이터 연동됨</span>
+        <button class="icon-btn" id="themeBtn" aria-label="테마 전환">◐</button>
+      </div>
+    </header>
+
+    <section class="view active" id="view-jobs">
+      <div class="hero">
+        <div>
+          <span class="hero-kicker">DEV JOBS, WITHOUT THE DUPLICATES</span>
+          <h2>같은 공고를 두 번 보여주지 않는,<br><strong>개발자를 위한 채용 레이더.</strong></h2>
+          <p>크롤링된 개발 직무 공고를 자동으로 정리하고, 동일 공고가 여러 채널에서 중복 수집된 경우 그룹으로 묶어 보여줍니다.</p>
+        </div>
+        <div class="hero-metrics">
+          <div><small>전체 공고</small><b id="totalMetric">0</b></div>
+          <div><small>중복 제거 후</small><b id="uniqueMetric">0</b></div>
+          <div><small>7일 이내 마감</small><b id="urgentMetric">0</b></div>
+          <div><small>찜한 공고</small><b id="favMetric">0</b></div>
+        </div>
+      </div>
+
+      <div class="chip-row" id="categoryChips"></div>
+
+      <div class="toolbar panel">
+        <div class="searchbox"><span>⌕</span><input id="jobSearch" placeholder="회사명, 공고 제목, 산업 검색" /></div>
+        <select id="locationFilter"><option value="">전체 지역</option></select>
+        <select id="statusFilter"><option value="open">진행 중</option><option value="all">전체</option><option value="closed">마감</option></select>
+        <select id="sortFilter"><option value="deadline">마감 임박순</option><option value="company">회사명순</option><option value="category">직무순</option></select>
+        <button class="dedup-toggle-btn" id="dedupToggleBtn">⧉ 대표 공고만 보기</button>
+      </div>
+
+      <div class="content-grid">
+        <section class="panel jobs-panel">
+          <div class="section-head">
+            <div><h3>채용공고</h3><p id="resultCount">0개의 공고</p></div>
+            <div class="view-toggle"><button class="active" id="cardMode">▦</button><button id="tableMode">☷</button></div>
+          </div>
+          <div id="jobList" class="job-list"></div>
+          <div id="emptyJobs" class="empty-state" hidden><b>조건에 맞는 공고가 없습니다.</b><p>필터를 줄이거나 다른 검색어를 사용해보세요.</p></div>
+        </section>
+        <aside class="panel insights-panel">
+          <div class="section-head"><div><h3>빠른 인사이트</h3><p>현재 수집 데이터 기준</p></div></div>
+          <div id="insightBlocks"></div>
+          <div class="data-note"><b>데이터 원칙</b><p>동일 회사·동일 공고가 여러 채널에서 중복 수집된 경우에만 중복그룹으로 묶어 표시합니다. 원본 데이터는 임의로 수정하지 않습니다.</p></div>
+        </aside>
+      </div>
+    </section>
+
+    <section class="view" id="view-dedup">
+      <div class="section-intro">
+        <div><p class="eyebrow">DATA QUALITY</p><h2>같은 공고, <strong>한 번만</strong> 확인하세요.</h2><p>수집 과정에서 동일한 공고가 여러 채널에 올라와 중복으로 잡힌 경우를 그룹으로 정리했습니다.</p></div>
+      </div>
+      <div id="dedupGroups"></div>
+      <section class="panel singleton-panel">
+        <h3>중복 없이 단일 수집된 공고</h3>
+        <p id="singletonCount">0건</p>
+        <div class="chip-list" id="singletonList"></div>
+      </section>
+    </section>
+
+    <section class="view" id="view-mypage">
+      <div class="section-intro">
+        <div><p class="eyebrow">MY LIST</p><h2>찜한 공고를 <strong>한곳에서</strong> 확인하세요.</h2></div>
+      </div>
+      <div class="mypage-stats">
+        <div class="panel stat-card"><small>찜한 공고</small><b id="myFavCount">0</b><span>saved jobs</span></div>
+        <div class="panel stat-card"><small>마감임박 즐겨찾기</small><b id="myUrgentCount">0</b><span>within 7 days</span></div>
+        <div class="panel stat-card"><small>관심 직무 분야</small><b id="myCategoryCount">0</b><span>categories</span></div>
+      </div>
+      <div class="panel">
+        <div class="section-head"><div><h3>찜한 공고</h3><p>브라우저에 자동 저장됩니다.</p></div></div>
+        <div id="favoriteList" class="job-list"></div>
+        <div id="emptyFavorites" class="empty-state"><b>아직 찜한 공고가 없습니다.</b><p>채용공고 화면의 ♡ 버튼으로 저장해보세요.</p></div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<div class="modal-backdrop" id="detailModal" hidden>
+  <div class="modal">
+    <button class="modal-close" data-close="detailModal">×</button>
+    <p class="modal-kicker">채용 상세</p>
+    <div class="modal-head">
+      <img id="modalLogo" src="" alt="" />
+      <div><h2 id="modalTitle"></h2><p class="modal-sub" id="modalSub"></p></div>
+    </div>
+    <div id="modalDupWarning" class="source-warning" hidden></div>
+    <div class="detail-grid">
+      <div class="detail-cell"><small>직무 분야</small><b id="modalCategory"></b></div>
+      <div class="detail-cell"><small>근무 지역</small><b id="modalLocation"></b></div>
+      <div class="detail-cell"><small>마감일</small><b id="modalDeadline"></b></div>
+      <div class="detail-cell"><small>산업</small><b id="modalIndustry"></b></div>
+    </div>
+    <p class="modal-desc" id="modalDesc"></p>
+    <div class="modal-actions">
+      <button class="primary-btn" id="modalFavBtn">♡ 찜하기</button>
+      <button class="secondary-btn" data-close="detailModal">닫기</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const jobsData = [{"id": 1, "company": "블루오션테크", "title": "백엔드 개발자 채용", "job_category": "백엔드", "location": "서울 강남구", "deadline": "2026-08-20", "logo": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI4MCIgaGVpZ2h0PSI4MCIgdmlld0JveD0iMCAwIDgwIDgwIj4KICAgICAgPHJlY3Qgd2lkdGg9IjgwIiBoZWlnaHQ9IjgwIiByeD0iMTYiIGZpbGw9IiMyNTYzZWIiLz4KICAgICAgPHRleHQgeD0iNTAlIiB5PSI1MCUiIGRvbWluYW50LWJhc2VsaW5lPSJjZW50cmFsIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmaWxsPSIjZmZmZmZmIiBmb250LXNpemU9IjMyIiBmb250LWZhbWlseT0iUHJldGVuZGFyZCwgc2Fucy1zZXJpZiIgZm9udC13ZWlnaHQ9ImJvbGQiPuu4lDwvdGV4dD4KICAgIDwvc3ZnPg==", "is_duplicate": true, "dup_group": "중복그룹-1", "industry": "IT/소프트웨어", "description": "클라우드 기반 백엔드 솔루션을 개발하는 IT 기업입니다."}, {"id": 2, "company": "한빛소프트", "title": "프론트엔드 개발자 채용", "job_category": "프론트엔드", "location": "서울 마포구", "deadline": "2026-08-22", "logo": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI4MCIgaGVpZ2h0PSI4MCIgdmlld0JveD0iMCAwIDgwIDgwIj4KICAgICAgPHJlY3Qgd2lkdGg9IjgwIiBoZWlnaHQ9IjgwIiByeD0iMTYiIGZpbGw9IiMzYjgyZjYiLz4KICAgICAgPHRleHQgeD0iNTAlIiB5PSI1MCUiIGRvbWluYW50LWJhc2VsaW5lPSJjZW50cmFsIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmaWxsPSIjZmZmZmZmIiBmb250LXNpemU9IjMyIiBmb250LWZhbWlseT0iUHJldGVuZGFyZCwgc2Fucy1zZXJpZiIgZm9udC13ZWlnaHQ9ImJvbGQiPu2VnDwvdGV4dD4KICAgIDwvc3ZnPg==", "is_duplicate": true, "dup_group": "중복그룹-2", "industry": "IT/소프트웨어", "description": "웹·모바일 프론트엔드 개발 전문 기업입니다."}, {"id": 3, "company": "실버라이닝AI", "title": "AI 엔지니어 채용", "job_category": "AI / 머신러닝", "location": "서울 강남구", "deadline": "2026-09-01", "logo": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI4MCIgaGVpZ2h0PSI4MCIgdmlld0JveD0iMCAwIDgwIDgwIj4KICAgICAgPHJlY3Qgd2lkdGg9IjgwIiBoZWlnaHQ9IjgwIiByeD0iMTYiIGZpbGw9IiMyNTYzZWIiLz4KICAgICAgPHRleHQgeD0iNTAlIiB5PSI1MCUiIGRvbWluYW50LWJhc2VsaW5lPSJjZW50cmFsIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmaWxsPSIjZmZmZmZmIiBmb250LXNpemU9IjMyIiBmb250LWZhbWlseT0iUHJldGVuZGFyZCwgc2Fucy1zZXJpZiIgZm9udC13ZWlnaHQ9ImJvbGQiPuyLpDwvdGV4dD4KICAgIDwvc3ZnPg==", "is_duplicate": false, "dup_group": "-", "industry": "인공지능", "description": "산업용 AI 솔루션을 개발하는 인공지능 전문 기업입니다."}, {"id": 4, "company": "스타필드로보틱스", "title": "로봇제어엔지니어 채용", "job_category": "로봇 / 제어", "location": "경기 성남시", "deadline": "2026-09-03", "logo": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI4MCIgaGVpZ2h0PSI4MCIgdmlld0JveD0iMCAwIDgwIDgwIj4KICAgICAgPHJlY3Qgd2lkdGg9IjgwIiBoZWlnaHQ9IjgwIiByeD0iMTYiIGZpbGw9IiMwMjg0YzciLz4KICAgICAgPHRleHQgeD0iNTAlIiB5PSI1MCUiIGRvbWluYW50LWJhc2VsaW5lPSJjZW50cmFsIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmaWxsPSIjZmZmZmZmIiBmb250LXNpemU9IjMyIiBmb250LWZhbWlseT0iUHJldGVuZGFyZCwgc2Fucy1zZXJpZiIgZm9udC13ZWlnaHQ9ImJvbGQiPuyKpDwvdGV4dD4KICAgIDwvc3ZnPg==", "is_duplicate": false, "dup_group": "-", "industry": "기업정보 확인 필요", "description": "기업정보 확인 필요"}, {"id": 5, "company": "에메랄드클라우드", "title": "클라우드엔지니어 채용", "job_category": "클라우드 / 네트워크", "location": "경기 판교", "deadline": "2026-08-30", "logo": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI4MCIgaGVpZ2h0PSI4MCIgdmlld0JveD0iMCAwIDgwIDgwIj4KICAgICAgPHJlY3Qgd2lkdGg9IjgwIiBoZWlnaHQ9IjgwIiByeD0iMTYiIGZpbGw9IiMwYjYzZTUiLz4KICAgICAgPHRleHQgeD0iNTAlIiB5PSI1MCUiIGRvbWluYW50LWJhc2VsaW5lPSJjZW50cmFsIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmaWxsPSIjZmZmZmZmIiBmb250LXNpemU9IjMyIiBmb250LWZhbWlseT0iUHJldGVuZGFyZCwgc2Fucy1zZXJpZiIgZm9udC13ZWlnaHQ9ImJvbGQiPuyXkDwvdGV4dD4KICAgIDwvc3ZnPg==", "is_duplicate": false, "dup_group": "-", "industry": "기업정보 확인 필요", "description": "기업정보 확인 필요"}, {"id": 6, "company": "선라이즈페이먼츠", "title": "결제시스템개발자 채용", "job_category": "백엔드 / 시스템", "location": "서울 여의도", "deadline": "2026-09-02", "logo": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI4MCIgaGVpZ2h0PSI4MCIgdmlld0JveD0iMCAwIDgwIDgwIj4KICAgICAgPHJlY3Qgd2lkdGg9IjgwIiBoZWlnaHQ9IjgwIiByeD0iMTYiIGZpbGw9IiMwYjYzZTUiLz4KICAgICAgPHRleHQgeD0iNTAlIiB5PSI1MCUiIGRvbWluYW50LWJhc2VsaW5lPSJjZW50cmFsIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmaWxsPSIjZmZmZmZmIiBmb250LXNpemU9IjMyIiBmb250LWZhbWlseT0iUHJldGVuZGFyZCwgc2Fucy1zZXJpZiIgZm9udC13ZWlnaHQ9ImJvbGQiPuyEoDwvdGV4dD4KICAgIDwvc3ZnPg==", "is_duplicate": false, "dup_group": "-", "industry": "기업정보 확인 필요", "description": "기업정보 확인 필요"}, {"id": 7, "company": "딥블루시스템즈", "title": "QA 엔지니어 채용", "job_category": "QA / 테스트", "location": "서울 구로구", "deadline": "2026-08-27", "logo": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI4MCIgaGVpZ2h0PSI4MCIgdmlld0JveD0iMCAwIDgwIDgwIj4KICAgICAgPHJlY3Qgd2lkdGg9IjgwIiBoZWlnaHQ9IjgwIiByeD0iMTYiIGZpbGw9IiMzYjgyZjYiLz4KICAgICAgPHRleHQgeD0iNTAlIiB5PSI1MCUiIGRvbWluYW50LWJhc2VsaW5lPSJjZW50cmFsIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmaWxsPSIjZmZmZmZmIiBmb250LXNpemU9IjMyIiBmb250LWZhbWlseT0iUHJldGVuZGFyZCwgc2Fucy1zZXJpZiIgZm9udC13ZWlnaHQ9ImJvbGQiPuuUpTwvdGV4dD4KICAgIDwvc3ZnPg==", "is_duplicate": false, "dup_group": "-", "industry": "IT/보안", "description": "기업 보안 솔루션 및 컨설팅을 제공합니다."}, {"id": 8, "company": "크리스탈네트웍", "title": "네트워크엔지니어 채용", "job_category": "클라우드 / 네트워크", "location": "서울 금천구", "deadline": "2026-09-04", "logo": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI4MCIgaGVpZ2h0PSI4MCIgdmlld0JveD0iMCAwIDgwIDgwIj4KICAgICAgPHJlY3Qgd2lkdGg9IjgwIiBoZWlnaHQ9IjgwIiByeD0iMTYiIGZpbGw9IiMyNTYzZWIiLz4KICAgICAgPHRleHQgeD0iNTAlIiB5PSI1MCUiIGRvbWluYW50LWJhc2VsaW5lPSJjZW50cmFsIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmaWxsPSIjZmZmZmZmIiBmb250LXNpemU9IjMyIiBmb250LWZhbWlseT0iUHJldGVuZGFyZCwgc2Fucy1zZXJpZiIgZm9udC13ZWlnaHQ9ImJvbGQiPu2BrDwvdGV4dD4KICAgIDwvc3ZnPg==", "is_duplicate": false, "dup_group": "-", "industry": "기업정보 확인 필요", "description": "기업정보 확인 필요"}, {"id": 9, "company": "골든게이트랩", "title": "머신러닝엔지니어 채용", "job_category": "AI / 머신러닝", "location": "서울 강남구", "deadline": "2026-09-06", "logo": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI4MCIgaGVpZ2h0PSI4MCIgdmlld0JveD0iMCAwIDgwIDgwIj4KICAgICAgPHJlY3Qgd2lkdGg9IjgwIiBoZWlnaHQ9IjgwIiByeD0iMTYiIGZpbGw9IiMwMjg0YzciLz4KICAgICAgPHRleHQgeD0iNTAlIiB5PSI1MCUiIGRvbWluYW50LWJhc2VsaW5lPSJjZW50cmFsIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmaWxsPSIjZmZmZmZmIiBmb250LXNpemU9IjMyIiBmb250LWZhbWlseT0iUHJldGVuZGFyZCwgc2Fucy1zZXJpZiIgZm9udC13ZWlnaHQ9ImJvbGQiPuqzqDwvdGV4dD4KICAgIDwvc3ZnPg==", "is_duplicate": false, "dup_group": "-", "industry": "기업정보 확인 필요", "description": "기업정보 확인 필요"}, {"id": 10, "company": "블루오션테크", "title": "백엔드 개발자 채용", "job_category": "백엔드", "location": "서울 강남구", "deadline": "2026-08-20", "logo": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI4MCIgaGVpZ2h0PSI4MCIgdmlld0JveD0iMCAwIDgwIDgwIj4KICAgICAgPHJlY3Qgd2lkdGg9IjgwIiBoZWlnaHQ9IjgwIiByeD0iMTYiIGZpbGw9IiMyNTYzZWIiLz4KICAgICAgPHRleHQgeD0iNTAlIiB5PSI1MCUiIGRvbWluYW50LWJhc2VsaW5lPSJjZW50cmFsIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmaWxsPSIjZmZmZmZmIiBmb250LXNpemU9IjMyIiBmb250LWZhbWlseT0iUHJldGVuZGFyZCwgc2Fucy1zZXJpZiIgZm9udC13ZWlnaHQ9ImJvbGQiPuu4lDwvdGV4dD4KICAgIDwvc3ZnPg==", "is_duplicate": true, "dup_group": "중복그룹-1", "industry": "IT/소프트웨어", "description": "클라우드 기반 백엔드 솔루션을 개발하는 IT 기업입니다."}, {"id": 11, "company": "한빛소프트", "title": "프론트엔드 개발자 채용", "job_category": "프론트엔드", "location": "서울 마포구", "deadline": "2026-08-22", "logo": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI4MCIgaGVpZ2h0PSI4MCIgdmlld0JveD0iMCAwIDgwIDgwIj4KICAgICAgPHJlY3Qgd2lkdGg9IjgwIiBoZWlnaHQ9IjgwIiByeD0iMTYiIGZpbGw9IiMzYjgyZjYiLz4KICAgICAgPHRleHQgeD0iNTAlIiB5PSI1MCUiIGRvbWluYW50LWJhc2VsaW5lPSJjZW50cmFsIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmaWxsPSIjZmZmZmZmIiBmb250LXNpemU9IjMyIiBmb250LWZhbWlseT0iUHJldGVuZGFyZCwgc2Fucy1zZXJpZiIgZm9udC13ZWlnaHQ9ImJvbGQiPu2VnDwvdGV4dD4KICAgIDwvc3ZnPg==", "is_duplicate": true, "dup_group": "중복그룹-2", "industry": "IT/소프트웨어", "description": "웹·모바일 프론트엔드 개발 전문 기업입니다."}];
+
+const STORAGE = { saved: 'coderadar_saved_jobs_v1', theme: 'coderadar_theme_v1' };
+const $ = q => document.querySelector(q);
+const $$ = q => Array.from(document.querySelectorAll(q));
+
+const savedJobs = new Set(JSON.parse(localStorage.getItem(STORAGE.saved) || '[]'));
+let currentCategory = '전체';
+let listMode = 'cards';
+let hideDup = false;
+let activeModalJobId = null;
+
+function persistSaved(){ localStorage.setItem(STORAGE.saved, JSON.stringify(Array.from(savedJobs))); }
+
+function ddayInfo(deadlineStr){
+  const deadline = new Date(deadlineStr + 'T23:59:59');
+  const now = new Date();
+  const diffDays = Math.ceil((deadline - now) / 86400000);
+  if(diffDays < 0) return { label: '마감', days: diffDays, closed: true, urgent: false };
+  if(diffDays === 0) return { label: 'D-day', days: 0, closed: false, urgent: true };
+  return { label: 'D-' + diffDays, days: diffDays, closed: false, urgent: diffDays <= 7 };
+}
+
+function uniqueValues(key){
+  const seen = [];
+  jobsData.forEach(j => { if(!seen.includes(j[key])) seen.push(j[key]); });
+  return seen;
+}
+
+function locationIcon(){
+  return '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z"/><circle cx="12" cy="9" r="2.5"/></svg>';
+}
+
+function heartIcon(filled){
+  return '<svg viewBox="0 0 24 24"><path d="M17 3H7c-1.1 0-1.99.9-1.99 2L5 21l7-3 7 3V5c0-1.1-.9-2-2-2z" fill="' + (filled ? 'currentColor' : 'none') + '" stroke="currentColor" stroke-width="2"/></svg>';
+}
+
+function populateFilters(){
+  const catRow = $('#categoryChips');
+  const cats = ['전체', ...uniqueValues('job_category')];
+  catRow.innerHTML = cats.map(c => '<button class="chip' + (c === currentCategory ? ' active' : '') + '" data-cat="' + c + '">' + c + '</button>').join('');
+  $$('.chip[data-cat]').forEach(b => b.onclick = () => { currentCategory = b.dataset.cat; populateFilters(); renderJobs(); });
+
+  const locSel = $('#locationFilter');
+  const locs = uniqueValues('location').sort();
+  locSel.innerHTML = '<option value="">전체 지역</option>' + locs.map(l => '<option value="' + l + '">' + l + '</option>').join('');
+}
+
+function getFiltered(){
+  const q = $('#jobSearch').value.trim().toLowerCase();
+  const loc = $('#locationFilter').value;
+  const status = $('#statusFilter').value;
+  let list = jobsData.filter(j => {
+    if(currentCategory !== '전체' && j.job_category !== currentCategory) return false;
+    if(loc && j.location !== loc) return false;
+    const dd = ddayInfo(j.deadline);
+    if(status === 'open' && dd.closed) return false;
+    if(status === 'closed' && !dd.closed) return false;
+    if(q){
+      const hay = (j.company + ' ' + j.title + ' ' + j.industry).toLowerCase();
+      if(!hay.includes(q)) return false;
+    }
+    return true;
+  });
+  if(hideDup){
+    const seenGroups = new Set();
+    list = list.filter(j => {
+      if(!j.is_duplicate) return true;
+      if(seenGroups.has(j.dup_group)) return false;
+      seenGroups.add(j.dup_group);
+      return true;
+    });
+  }
+  const sort = $('#sortFilter').value;
+  list = list.slice().sort((a, b) => {
+    if(sort === 'company') return a.company.localeCompare(b.company, 'ko');
+    if(sort === 'category') return a.job_category.localeCompare(b.job_category, 'ko') || a.company.localeCompare(b.company, 'ko');
+    return new Date(a.deadline) - new Date(b.deadline);
+  });
+  return list;
+}
+
+function jobCardHTML(job){
+  const dd = ddayInfo(job.deadline);
+  const ddayClass = dd.closed ? 'closed' : (dd.urgent ? 'urgent' : 'normal');
+  const isSaved = savedJobs.has(job.id);
+  const industryBadge = job.industry && job.industry !== '기업정보 확인 필요' ? '<span class="badge gray">' + job.industry + '</span>' : '';
+  return '' +
+  '<div class="job-card" data-id="' + job.id + '">' +
+    '<img class="job-logo" src="' + job.logo + '" alt="' + job.company + ' 로고" />' +
+    '<div class="job-main" data-open="' + job.id + '">' +
+      '<div class="job-top">' +
+        '<span class="badge blue">' + job.job_category + '</span>' +
+        (job.is_duplicate ? '<span class="badge red">중복공고</span>' : '') +
+        industryBadge +
+      '</div>' +
+      '<h4>' + job.title + '</h4>' +
+      '<div class="company-row">' + locationIcon() + ' ' + job.company + ' · ' + job.location + '</div>' +
+      '<div class="meta-row"><span>마감 ' + job.deadline + '</span><span class="dday ' + ddayClass + '">' + dd.label + '</span></div>' +
+    '</div>' +
+    '<div class="job-actions">' +
+      '<button class="fav-btn' + (isSaved ? ' saved' : '') + '" data-save="' + job.id + '" title="찜하기">' + heartIcon(isSaved) + '</button>' +
+      '<button class="detail-btn" data-open="' + job.id + '">자세히 보기</button>' +
+    '</div>' +
+  '</div>';
+}
+
+function bindJobListEvents(container){
+  container.querySelectorAll('[data-open]').forEach(el => el.addEventListener('click', () => openDetail(Number(el.dataset.open))));
+  container.querySelectorAll('[data-save]').forEach(el => el.addEventListener('click', e => { e.stopPropagation(); toggleSave(Number(el.dataset.save)); }));
+}
+
+function renderJobs(){
+  const list = getFiltered();
+  const container = $('#jobList');
+  container.className = 'job-list' + (listMode === 'table' ? ' table-mode' : '');
+  container.innerHTML = list.map(jobCardHTML).join('');
+  bindJobListEvents(container);
+  $('#resultCount').textContent = list.length + '개의 공고';
+  $('#emptyJobs').hidden = list.length !== 0;
+  renderInsights();
+  renderMetrics();
+}
+
+function renderInsights(){
+  const counts = {};
+  jobsData.forEach(j => { counts[j.job_category] = (counts[j.job_category] || 0) + 1; });
+  const maxCount = Math.max(...Object.values(counts));
+  const catRows = Object.entries(counts).sort((a, b) => b[1] - a[1]).map(([cat, n]) =>
+    '<div class="insight-row"><b>' + cat + '</b><span>' + n + '건</span></div><div class="bar"><i style="width:' + Math.round(n / maxCount * 100) + '%"></i></div>'
+  ).join('');
+
+  const urgentJobs = jobsData.filter(j => { const dd = ddayInfo(j.deadline); return !dd.closed; })
+    .sort((a, b) => new Date(a.deadline) - new Date(b.deadline)).slice(0, 3);
+  const urgentRows = urgentJobs.map(j => {
+    const dd = ddayInfo(j.deadline);
+    return '<div class="urgent-item"><div><b>' + j.company + '</b><span>' + j.title + '</span></div><span class="dday ' + (dd.urgent ? 'urgent' : 'normal') + '">' + dd.label + '</span></div>';
+  }).join('');
+
+  $('#insightBlocks').innerHTML = '' +
+    '<div class="insight"><p class="insight-label">직무별 공고 분포</p>' + catRows + '</div>' +
+    '<div class="insight"><p class="insight-label">마감 임박 TOP 3</p>' + (urgentRows || '<p style="font-size:11px;color:var(--muted);margin-top:6px">마감 임박 공고가 없습니다.</p>') + '</div>';
+}
+
+function renderMetrics(){
+  const total = jobsData.length;
+  const dupGroupCount = new Set(jobsData.filter(j => j.is_duplicate).map(j => j.dup_group)).size;
+  const nonDupCount = jobsData.filter(j => !j.is_duplicate).length;
+  const uniqueCount = nonDupCount + dupGroupCount;
+  const urgentCount = jobsData.filter(j => { const dd = ddayInfo(j.deadline); return !dd.closed && dd.days <= 7; }).length;
+
+  $('#totalMetric').textContent = total;
+  $('#uniqueMetric').textContent = uniqueCount;
+  $('#urgentMetric').textContent = urgentCount;
+  $('#favMetric').textContent = savedJobs.size;
+  $('#jobsNavCount').textContent = total;
+  $('#dedupNavCount').textContent = dupGroupCount;
+  $('#favNavCount').textContent = savedJobs.size;
+  $('#sourceSummary').textContent = '크롤링 결과 ' + total + '건 수집 · 중복 ' + jobsData.filter(j => j.is_duplicate).length + '건 자동 탐지';
+}
+
+function renderDedup(){
+  const groups = {};
+  jobsData.filter(j => j.is_duplicate).forEach(j => { (groups[j.dup_group] = groups[j.dup_group] || []).push(j); });
+
+  $('#dedupGroups').innerHTML = Object.entries(groups).map(([name, items]) => {
+    const cards = items.map(j => '' +
+      '<div class="dedup-card" data-open="' + j.id + '">' +
+        '<img src="' + j.logo + '" alt="' + j.company + '" />' +
+        '<div><b>' + j.company + '</b><span>' + j.title + ' · ' + j.location + '</span></div>' +
+      '</div>'
+    ).join('');
+    return '' +
+    '<section class="panel dedup-group">' +
+      '<div class="dedup-group-head"><div><h3>' + name + '</h3><p>동일한 채용공고가 ' + items.length + '개 채널에서 중복 수집되었습니다.</p></div><span class="badge red">' + items.length + '건 중복</span></div>' +
+      '<div class="dedup-pair">' + cards + '</div>' +
+      '<div class="dedup-explain">회사명·공고 제목·마감일이 모두 동일하여 같은 채용공고로 판단했습니다. 지원 시에는 두 항목 중 하나만 확인하면 됩니다.</div>' +
+    '</section>';
+  }).join('');
+  $$('#dedupGroups [data-open]').forEach(el => el.addEventListener('click', () => openDetail(Number(el.dataset.open))));
+
+  const singles = jobsData.filter(j => !j.is_duplicate);
+  $('#singletonCount').textContent = singles.length + '건은 단일 채널에서만 수집되어 중복이 없습니다.';
+  $('#singletonList').innerHTML = singles.map(j => '<span class="chip" data-open="' + j.id + '" style="cursor:pointer">' + j.company + '</span>').join('');
+  $$('#singletonList [data-open]').forEach(el => el.addEventListener('click', () => openDetail(Number(el.dataset.open))));
+}
+
+function renderFavorites(){
+  const list = jobsData.filter(j => savedJobs.has(j.id));
+  const container = $('#favoriteList');
+  container.innerHTML = list.map(jobCardHTML).join('');
+  bindJobListEvents(container);
+  $('#emptyFavorites').hidden = list.length !== 0;
+
+  $('#myFavCount').textContent = list.length;
+  $('#myUrgentCount').textContent = list.filter(j => { const dd = ddayInfo(j.deadline); return !dd.closed && dd.days <= 7; }).length;
+  $('#myCategoryCount').textContent = new Set(list.map(j => j.job_category)).size;
+}
+
+function openDetail(id){
+  const job = jobsData.find(j => j.id === id);
+  if(!job) return;
+  activeModalJobId = id;
+  const dd = ddayInfo(job.deadline);
+  $('#modalLogo').src = job.logo;
+  $('#modalLogo').alt = job.company;
+  $('#modalTitle').textContent = job.title;
+  $('#modalSub').textContent = job.company + ' · ' + job.location;
+  $('#modalCategory').textContent = job.job_category;
+  $('#modalLocation').textContent = job.location;
+  $('#modalDeadline').textContent = job.deadline + ' (' + dd.label + ')';
+  $('#modalIndustry').textContent = job.industry;
+  $('#modalDesc').textContent = job.description;
+
+  const warn = $('#modalDupWarning');
+  if(job.is_duplicate){
+    const siblings = jobsData.filter(j => j.dup_group === job.dup_group && j.id !== job.id);
+    warn.hidden = false;
+    warn.textContent = '이 공고는 동일한 채용 정보가 여러 채널에서 중복 수집되어 "' + job.dup_group + '"로 정리되었습니다. (중복 항목 ' + siblings.length + '건)';
+  } else {
+    warn.hidden = true;
+  }
+
+  const favBtn = $('#modalFavBtn');
+  const isSaved = savedJobs.has(job.id);
+  favBtn.textContent = isSaved ? '♥ 찜 취소하기' : '♡ 찜하기';
+
+  $('#detailModal').hidden = false;
+}
+
+function toggleSave(id){
+  const wasSaved = savedJobs.has(id);
+  if(wasSaved) savedJobs.delete(id); else savedJobs.add(id);
+  persistSaved();
+  showToast(wasSaved ? '찜 목록에서 제거되었습니다.' : '찜 목록에 추가되었습니다.');
+  renderJobs();
+  renderFavorites();
+  if(activeModalJobId === id) openDetail(id);
+}
+
+function showToast(msg){
+  const t = $('#toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(t._timer);
+  t._timer = setTimeout(() => t.classList.remove('show'), 2200);
+}
+
+function showView(view){
+  $$('.view').forEach(v => v.classList.remove('active'));
+  $('#view-' + view).classList.add('active');
+  $$('.nav-item').forEach(b => b.classList.toggle('active', b.dataset.view === view));
+  const titles = { jobs: '채용공고', dedup: '중복공고 정리', mypage: '즐겨찾기' };
+  $('#pageTitle').textContent = titles[view];
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+  if(view === 'dedup') renderDedup();
+  if(view === 'mypage') renderFavorites();
+}
+
+function goHome(){ showView('jobs'); }
+
+$$('.nav-item').forEach(b => b.onclick = () => showView(b.dataset.view));
+$('#brandHome').onclick = e => { e.preventDefault(); goHome(); };
+$('#homeBtn').onclick = goHome;
+
+$('#jobSearch').addEventListener('input', renderJobs);
+$('#locationFilter').addEventListener('change', renderJobs);
+$('#statusFilter').addEventListener('change', renderJobs);
+$('#sortFilter').addEventListener('change', renderJobs);
+
+$('#dedupToggleBtn').onclick = () => {
+  hideDup = !hideDup;
+  $('#dedupToggleBtn').classList.toggle('active', hideDup);
+  $('#dedupToggleBtn').textContent = hideDup ? '⧉ 전체 공고 보기' : '⧉ 대표 공고만 보기';
+  renderJobs();
+};
+
+$('#cardMode').onclick = () => { listMode = 'cards'; $('#cardMode').classList.add('active'); $('#tableMode').classList.remove('active'); renderJobs(); };
+$('#tableMode').onclick = () => { listMode = 'table'; $('#tableMode').classList.add('active'); $('#cardMode').classList.remove('active'); renderJobs(); };
+
+$('#modalFavBtn').onclick = () => { if(activeModalJobId !== null) toggleSave(activeModalJobId); };
+
+$$('[data-close]').forEach(b => b.onclick = () => { $('#' + b.dataset.close).hidden = true; activeModalJobId = null; });
+$$('.modal-backdrop').forEach(m => m.onclick = e => { if(e.target === m){ m.hidden = true; activeModalJobId = null; } });
+document.addEventListener('keydown', e => { if(e.key === 'Escape'){ $$('.modal-backdrop').forEach(m => m.hidden = true); activeModalJobId = null; } });
+
+$('#themeBtn').onclick = () => {
+  document.body.classList.toggle('dark');
+  localStorage.setItem(STORAGE.theme, document.body.classList.contains('dark') ? 'dark' : 'light');
+};
+if(localStorage.getItem(STORAGE.theme) === 'dark') document.body.classList.add('dark');
+
+populateFilters();
+renderJobs();
+</script>
+</body>
+</html>
